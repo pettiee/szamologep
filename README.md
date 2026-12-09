@@ -24,7 +24,7 @@ Egérrel a gombokra kattintva, vagy a billentyűzettel:
 
 | Billentyű | Jelentés |
 |---|---|
-| `0–9`, `,` vagy `.` | számok, tizedesvessző |
+| `0–9`, `.` | számok, tizedespont (az ezreseket a kijelző vesszővel tagolja, pl. 1,234.5) |
 | `+ - * /` | alapműveletek |
 | `^`, `%` | hatványozás, maradék |
 | `( )` | zárójelek |

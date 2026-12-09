@@ -1,6 +1,6 @@
 //! A számológép „agya”: kifejezések elemzése és kiértékelése.
 //!
-//! Tudja: + - * / % ^, zárójelek, műveleti sorrend, tizedesvessző vagy -pont,
+//! Tudja: + - * / % ^, zárójelek, műveleti sorrend, tizedespont (a vessző ezres elválasztó),
 //! függvények (gyok, sin, cos, tan, abs, ln, log), állandók (pi, e) és az
 //! előző eredmény (ans).
 
@@ -130,21 +130,23 @@ impl Parser {
         }
     }
 
-    /// szám beolvasása; tizedesvessző és tizedespont is elfogadott
+    /// szám beolvasása; a tizedesjel a pont, a vessző ezres elválasztó (kihagyjuk)
     fn number(&mut self) -> Result<f64, String> {
         let start = self.pos;
         let mut text = String::new();
         while let Some(&c) = self.chars.get(self.pos) {
             if c.is_ascii_digit() {
                 text.push(c);
-            } else if c == '.' || c == ',' {
+            } else if c == '.' {
                 text.push('.');
+            } else if c == ',' {
+                // ezres elválasztó, pl. 1,000 = 1000
             } else {
                 break;
             }
             self.pos += 1;
         }
-        // tudományos jelölés, pl. 1,5e20 (nagyon nagy eredmények így jelennek meg)
+        // tudományos jelölés, pl. 1.5e20 (nagyon nagy eredmények így jelennek meg)
         if matches!(self.chars.get(self.pos), Some('e') | Some('E')) {
             let mut look = self.pos + 1;
             let mut exp = String::from("e");
@@ -245,20 +247,20 @@ pub fn evaluate(input: &str, ans: f64) -> Result<f64, String> {
 }
 
 /// Az eredmény szép kiírása: egész számnál nincs tizedesjegy,
-/// egyébként legfeljebb 10 tizedesjegy, tizedesvesszővel.
+/// egyébként legfeljebb 10 tizedesjegy, tizedesponttal, ezres tagolás nélkül.
 pub fn format_number(value: f64) -> String {
-    // kerekítés, hogy pl. 0.1+0.2 eredménye 0,3 legyen és ne 0,30000000000000004
+    // kerekítés, hogy pl. 0.1+0.2 eredménye 0.3 legyen és ne 0,30000000000000004
     let rounded = (value * 1e10).round() / 1e10;
     let value = if rounded == 0.0 { 0.0 } else { rounded }; // -0 helyett 0
 
     if value.abs() >= 1e15 || (value != 0.0 && value.abs() < 1e-10) {
-        return format!("{:e}", value).replace('.', ",");
+        return format!("{:e}", value);
     }
     let mut text = format!("{:.10}", value);
     if text.contains('.') {
         text = text.trim_end_matches('0').trim_end_matches('.').to_string();
     }
-    text.replace('.', ",")
+    text
 }
 
 #[cfg(test)]
@@ -276,11 +278,12 @@ mod tests {
     fn alapmuveletek() {
         assert_eq!(calc("2 + 3 * 4"), "14");
         assert_eq!(calc("(2 + 3) * 4"), "20");
-        assert_eq!(calc("10 / 4"), "2,5");
-        assert_eq!(calc("10 : 4"), "2,5");
+        assert_eq!(calc("10 / 4"), "2.5");
+        assert_eq!(calc("10 : 4"), "2.5");
         assert_eq!(calc("7 % 3"), "1");
-        assert_eq!(calc("0.1 + 0.2"), "0,3");
-        assert_eq!(calc("1,5 * 2"), "3");
+        assert_eq!(calc("0.1 + 0.2"), "0.3");
+        assert_eq!(calc("1,000 * 2.5"), "2500");
+        assert_eq!(calc("1,234,567.5 + 0.5"), "1234568");
     }
 
     #[test]
@@ -289,7 +292,7 @@ mod tests {
         assert_eq!(calc("2 ^ 3 ^ 2"), "512");
         assert_eq!(calc("-2 ^ 2"), "-4");
         assert_eq!(calc("(-2) ^ 2"), "4");
-        assert_eq!(calc("2 ^ -1"), "0,5");
+        assert_eq!(calc("2 ^ -1"), "0.5");
         assert_eq!(calc("--3"), "3");
         assert_eq!(calc("3 * -2"), "-6");
     }
@@ -297,15 +300,15 @@ mod tests {
     #[test]
     fn fuggvenyek_es_allandok() {
         assert_eq!(calc("gyok(16)"), "4");
-        assert_eq!(calc("sin(30)"), "0,5");
+        assert_eq!(calc("sin(30)"), "0.5");
         assert_eq!(calc("cos(90)"), "0");
         assert_eq!(calc("log(1000)"), "3");
         assert_eq!(calc("ln(e)"), "1");
-        assert_eq!(calc("pi"), "3,1415926536");
+        assert_eq!(calc("pi"), "3.1415926536");
         assert_eq!(calc("ans * 2"), "20");
         assert_eq!(calc("abs(-5)"), "5");
-        assert_eq!(calc("1,5e3 + 1"), "1501");
-        assert_eq!(calc("2e-1"), "0,2");
+        assert_eq!(calc("1.5e3 + 1"), "1501");
+        assert_eq!(calc("2e-1"), "0.2");
     }
 
     #[test]

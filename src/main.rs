@@ -25,7 +25,7 @@ const GOMBOK: [[&str; 4]; 6] = [
     ["7", "8", "9", "×"],
     ["4", "5", "6", "−"],
     ["1", "2", "3", "+"],
-    ["π", "0", ",", "="],
+    ["π", "0", ".", "="],
 ];
 
 #[derive(Default)]
@@ -118,7 +118,7 @@ impl Szamologep {
             return None;
         }
         // egyetlen szám beírásakor nincs mit előre mutatni
-        if self.kifejezes.chars().all(|c| c.is_ascii_digit() || c == ',') {
+        if self.kifejezes.chars().all(|c| c.is_ascii_digit() || c == '.') {
             return None;
         }
         kalkulator::evaluate(&motornak(&self.kifejezes), self.ans)
@@ -135,7 +135,7 @@ impl Szamologep {
                     for c in szoveg.chars() {
                         let gomb = match c {
                             '0'..='9' => c.to_string(),
-                            '.' | ',' => ",".into(),
+                            '.' => ".".into(),
                             '+' => "+".into(),
                             '-' => "−".into(),
                             '*' | 'x' | 'X' => "×".into(),
@@ -165,8 +165,44 @@ impl Szamologep {
     }
 }
 
-/// Szóközök a műveleti jelek köré, hogy a kijelzőn jól olvasható legyen.
+/// Ezres tagolás vesszővel a számok egész részében: 1234567.891 → 1,234,567.891
+fn tagol(szoveg: &str) -> String {
+    fn szamot_tagol(szam: &str, ki: &mut String) {
+        let (egesz, tort) = match szam.find('.') {
+            Some(i) => szam.split_at(i),
+            None => (szam, ""),
+        };
+        let n = egesz.len();
+        for (i, c) in egesz.chars().enumerate() {
+            if i > 0 && (n - i) % 3 == 0 {
+                ki.push(',');
+            }
+            ki.push(c);
+        }
+        ki.push_str(tort);
+    }
+
+    let mut ki = String::new();
+    let mut szam = String::new();
+    for c in szoveg.chars() {
+        if c.is_ascii_digit() || c == '.' {
+            szam.push(c);
+        } else {
+            szamot_tagol(&szam, &mut ki);
+            szam.clear();
+            ki.push(c);
+        }
+    }
+    szamot_tagol(&szam, &mut ki);
+    ki
+}
+
+/// Szóközök a műveleti jelek köré és ezres tagolás, hogy a kijelzőn jól olvasható legyen.
 fn szep(kifejezes: &str) -> String {
+    tagol(&szokozol(kifejezes))
+}
+
+fn szokozol(kifejezes: &str) -> String {
     let mut ki = String::new();
     for (i, c) in kifejezes.chars().enumerate() {
         // a negatív előjel elejére vagy zárójel után nem kell szóköz
@@ -332,9 +368,19 @@ mod tests {
     fn gyok_negyzet_pi_es_torles() {
         assert_eq!(gepel(&["√", "1", "6", ")", "="]).kifejezes, "4");
         assert_eq!(gepel(&["3", "x²", "="]).kifejezes, "9");
-        assert_eq!(gepel(&["1", ",", "5", "÷", "2", "="]).kifejezes, "0,75");
+        assert_eq!(gepel(&["1", ".", "5", "÷", "2", "="]).kifejezes, "0.75");
         assert_eq!(gepel(&["√", "⌫", "9"]).kifejezes, "9");
         assert_eq!(gepel(&["1", "2", "C"]).kifejezes, "");
+    }
+
+    #[test]
+    fn ezres_tagolas() {
+        assert_eq!(szep("1234567.891+1000"), "1,234,567.891 + 1,000");
+        assert_eq!(szep("999×0.12345"), "999 × 0.12345");
+        assert_eq!(szep("−1234"), "−1,234");
+        let sz = gepel(&["1", "2", "3", "4", "×", "1", "0", "0", "0", "="]);
+        assert_eq!(szep(&sz.kifejezes), "1,234,000");
+        assert_eq!(sz.elozo, "1,234 × 1,000 =");
     }
 
     #[test]
