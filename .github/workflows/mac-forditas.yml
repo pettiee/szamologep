@@ -1,0 +1,41 @@
+name: Mac fordítás
+
+# Minden feltöltéskor (push) lefut, és kézzel is elindítható az Actions fülön.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write   # a kész app kiadásként (Release) való közzétételéhez
+
+jobs:
+  mac:
+    runs-on: macos-latest   # Apple Silicon (M1-es) Mac
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rust frissítése
+        run: rustup update stable && rustup default stable
+
+      - name: Számológép.app elkészítése
+        run: sh app-keszites.sh
+
+      - name: Becsomagolás zipbe
+        run: ditto -c -k --keepParent "Számológép.app" Szamologep-mac.zip
+
+      - name: Feltöltés az Actions oldalra
+        uses: actions/upload-artifact@v4
+        with:
+          name: Szamologep-mac
+          path: Szamologep-mac.zip
+
+      - name: Közzététel a Releases oldalon (legújabb változat)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete legujabb --yes --cleanup-tag || true
+          gh release create legujabb Szamologep-mac.zip \
+            --title "Számológép – legújabb változat" \
+            --notes "Automatikusan fordítva Apple Silicon (M1/M2/M3/M4) Macre. Commit: ${GITHUB_SHA::7}" \
+            --target "$GITHUB_SHA"
